@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
-import type { PaseoAgentHandle } from "@getpaseo/client";
 import type { Binding, Service } from "../shared/channel.ts";
 import { readLaunch } from "./config.ts";
-import { Delivery } from "./delivery.ts";
+import { Delivery, type ChannelAgent } from "./delivery.ts";
 import { exposeTools } from "./tools.ts";
 import { Upstream } from "./upstream.ts";
 
@@ -62,7 +61,7 @@ export class BindingSession {
   constructor(
     readonly id: string,
     public alias: string,
-    readonly agent: PaseoAgentHandle,
+    readonly agent: ChannelAgent,
     private leases: Leases,
     onInactive: () => void,
   ) {

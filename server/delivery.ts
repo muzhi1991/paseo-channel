@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { PaseoAgentHandle } from "@getpaseo/client";
+import type { PluginHookContext } from "@getpaseo/plugin/server";
 import type { ChannelEvent } from "./upstream.ts";
+
+export type ChannelAgent = ReturnType<PluginHookContext["paseo"]["agents"]["ref"]>;
 
 function escape(value: string) {
   return value
@@ -32,7 +34,7 @@ export class Delivery {
 
   constructor(
     public name: string,
-    private agent: Pick<PaseoAgentHandle, "send" | "refresh">,
+    private agent: Pick<ChannelAgent, "send" | "refresh">,
     private onInactive?: () => void,
   ) {}
   get pending() {
