@@ -1,0 +1,33 @@
+{
+  "id": "paseo-channel",
+  "name": "Paseo Channel",
+  "icon": "assets/icon.png",
+  "description": "Bind a Claude Channel MCP service to a Paseo agent so incoming messages enter its conversation automatically.",
+  "requirements": {
+    "paseo": ">=0.18.0"
+  },
+  "build": [
+    [
+      "npm",
+      "ci",
+      "--omit=dev",
+      "--ignore-scripts"
+    ],
+    [
+      "node",
+      "scripts/seed-services.mjs"
+    ]
+  ],
+  "media": [
+    "assets/agent-injection.png",
+    "assets/agent-binding.png",
+    "assets/http-setup.png",
+    "assets/stdio-setup.png"
+  ],
+  "translations": {
+    "zh-CN": {
+      "name": "Paseo Channel",
+      "description": "把兼容 Claude Channel 的 MCP 服务绑定到指定的 Paseo Agent，让渠道来信自动进入它的会话上下文。"
+    }
+  }
+}

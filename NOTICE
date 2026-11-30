@@ -1,0 +1,13 @@
+Paseo Channel
+Copyright 2026 Paseo Channel contributors
+
+This distribution includes the Telegram, Discord and Fakechat channel servers
+from Anthropic's claude-plugins-official repository.
+Copyright 2026 Anthropic, PBC. Licensed under the Apache License, Version 2.0.
+
+Source revision: 0fbfda5a91f4adc311daca25acc99132f40f0b6e
+https://github.com/anthropics/claude-plugins-official/tree/0fbfda5a91f4adc311daca25acc99132f40f0b6e/external_plugins
+
+Local changes: the three service package manifests run preinstalled dependencies.
+The Telegram server includes local polling locks and handling for verification
+without polling. The original license is included in each service directory.

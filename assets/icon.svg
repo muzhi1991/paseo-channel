@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">
+  <title>Paseo Channel</title>
+  <rect width="64" height="64" rx="14" fill="#183639"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 20.5v-1a5 5 0 0 1 5-5h23a6 6 0 0 1 6 6v17a6 6 0 0 1-6 6h-4v7l-10-7h-9a5 5 0 0 1-5-5v-.5" stroke="#FFFAE8" stroke-width="5.5"/>
+    <path d="M10.5 29.5h24m-7-7 7 7-7 7" stroke="#79EDD0" stroke-width="5.5"/>
+  </g>
+</svg>

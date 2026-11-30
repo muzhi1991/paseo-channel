@@ -1,0 +1,11 @@
+node_modules/
+.local-notes/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+credential*.key
+access.json
