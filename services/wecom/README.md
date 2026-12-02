@@ -108,7 +108,7 @@ bun install --frozen-lockfile --ignore-scripts
 
 ---
 
-## 本地工具 CLI 与旧库迁移
+## 本地工具 CLI
 
 ```sh
 bun run history -- status
@@ -117,9 +117,6 @@ bun run history -- search --query "周报"
 bun run history -- chats
 bun run history -- rename --chat-id wrXXXX --name "研发群"
 bun run history -- retry-media --limit 20
-
-# 把旧版 wecom-aibot-listener 的 var/ 数据无缝迁移到新状态目录
-bun run history -- migrate-legacy --from-var /path/to/wecom-aibot-listener/var
 ```
 
 ## 测试

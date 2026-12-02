@@ -193,30 +193,6 @@ function migrate(db: Database): void {
   }
 }
 
-/**
- * Strips legacy `var/media/` or `./var/media/` prefixes from migrated media rows
- * so stored paths are canonical relative paths inside `mediaRoot`.
- */
-export function normalizeLegacyMediaPaths(db: Database): number {
-  return transaction(db, () => {
-    const rows = db
-      .query(
-        "SELECT id, relative_path FROM media WHERE relative_path LIKE 'var/media/%' OR relative_path LIKE './var/media/%'",
-      )
-      .all() as Array<{ id: number; relative_path: string }>;
-    const update = db.query('UPDATE media SET relative_path = ? WHERE id = ?');
-    let count = 0;
-    for (const row of rows) {
-      const normalized = row.relative_path.replace(/^(?:\.\/)?var\/media\//, '');
-      if (normalized && normalized !== row.relative_path) {
-        update.run(normalized, row.id);
-        count += 1;
-      }
-    }
-    return count;
-  });
-}
-
 export function insertInbound(
   db: Database,
   message: NormalizedInboundMessage,

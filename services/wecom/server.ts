@@ -17,7 +17,7 @@ import {
   type LoadConfigOptions,
 } from './src/config.ts';
 import { openDatabase, SCHEMA_VERSION } from './src/db.ts';
-import { acquireWeComLock, assertNoPendingMigration } from './src/lock.ts';
+import { acquireWeComLock } from './src/lock.ts';
 import { startHttpTransport } from './src/transport-http.ts';
 import { startStdioTransport } from './src/transport-stdio.ts';
 import { WeComBridge } from './src/wecom-client.ts';
@@ -125,7 +125,6 @@ async function main(): Promise<void> {
         ? openDatabase(config.databasePath, { readOnly: true })
         : openDatabase(':memory:');
     } else {
-      assertNoPendingMigration(config.stateDir);
       ensureRuntimeDirectories(config);
       db = openDatabase(config.databasePath);
     }
