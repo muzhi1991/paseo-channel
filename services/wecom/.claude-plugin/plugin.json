@@ -1,0 +1,12 @@
+{
+  "name": "wecom",
+  "description": "WeCom (Enterprise WeChat) AI Bot channel for Claude Code and Paseo — WebSocket receive/send, downloads/decrypts/archives media, and local SQLite message history.",
+  "version": "1.0.0",
+  "keywords": [
+    "wecom",
+    "aibot",
+    "messaging",
+    "channel",
+    "mcp"
+  ]
+}

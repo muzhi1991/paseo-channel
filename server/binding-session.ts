@@ -18,6 +18,8 @@ export async function exclusiveKeys(service: Service): Promise<string[]> {
   const keys = ["launch/" + digest(JSON.stringify({ ...launch, env }))];
   if (launch.env.PASEO_CHANNEL_EXCLUSIVE)
     keys.push("account/" + digest(launch.env.PASEO_CHANNEL_EXCLUSIVE));
+  if (launch.env.WECOM_BOT_ID)
+    keys.push("wecom-bot/" + digest(launch.env.WECOM_BOT_ID));
   return keys;
 }
 

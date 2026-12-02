@@ -6,7 +6,8 @@
   "scripts": {
     "postinstall": "node scripts/seed-services.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "test:wecom": "cd services/wecom && bun install --frozen-lockfile --ignore-scripts && bun test"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

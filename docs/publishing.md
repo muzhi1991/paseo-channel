@@ -4,8 +4,8 @@ Paseo accepts a public GitHub repository as the source of a registry listing. Th
 
 ### Prepare the revision
 
-1. Run `npm ci`, `npm run typecheck` and `npm test` from a clean checkout. Use a temporary `PASEO_HOME` to try installation without writing to your regular service catalog.
-2. Include the runtime entry points, npm lockfile, three template directories with their Bun locks and licenses, plugin manifest, both overviews, and the images under `assets/` in the commit.
+1. Run `npm ci`, `npm run typecheck` and `npm test` from a clean checkout. Use a temporary `PASEO_HOME` to try installation without writing to your regular service catalog. When Bun is installed, also run `npm run test:wecom` (which runs `bun install --frozen-lockfile --ignore-scripts` and `bun test` inside `services/wecom`) so the full WeCom integration suite runs against locked dependencies; root `npm test` skips Bun-dependent WeCom execution checks when Bun is absent.
+2. Include the runtime entry points, npm lockfile, four template directories (`discord`, `fakechat`, `telegram`, and `wecom` — with `wecom` carrying an Apache-2.0 `LICENSE` matching this repository) with their Bun locks and licenses, plugin manifest, both overviews, and the images under `assets/` in the commit.
 3. Push the intended revision to your public GitHub repository. Record its full commit SHA. On a test host, replace `OWNER` and `COMMIT_SHA` below, install that revision, and confirm the Fakechat send/reply example in the README.
 
    ```sh

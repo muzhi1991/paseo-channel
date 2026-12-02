@@ -12,6 +12,8 @@ import {
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 
+export const CHANNEL_DISPLACED_EXIT_CODE = 49;
+
 // Channel launchers (e.g. bun run start) may leave a bot holding a token or port
 // after the launcher exits. Own the whole process group for the binding lifetime.
 export class ChannelStdio implements Transport {
@@ -59,7 +61,21 @@ export class ChannelStdio implements Transport {
         this.onmessage?.(message);
       }
     });
-    child.once("exit", () => {
+    child.once("exit", (code) => {
+      const configuredCode = Number(this.config.env?.PASEO_CHANNEL_DISPLACED_EXIT_CODE);
+      if (
+        !this.closing &&
+        Number.isInteger(configuredCode) &&
+        configuredCode > 0 &&
+        code === configuredCode
+      ) {
+        this.onerror?.(
+          Object.assign(
+            Error("连接已被其他客户端接管，已停止自动重连，请手动重新连接"),
+            { terminal: true },
+          ),
+        );
+      }
       void this.close();
     });
     child.once("close", () => {

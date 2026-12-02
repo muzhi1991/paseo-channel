@@ -14,7 +14,7 @@
 
 ![本地服务表单示例，每个启动参数单独一行](../assets/stdio-setup.png)
 
-三个随附模板都使用 Bun。先在 daemon 主机安装 Bun，再准备所选服务的依赖。下面以 Telegram 为例；使用 Discord 或 Fakechat 时把最后一级目录换成 `discord` 或 `fakechat`。这条命令会从 npm registry 下载该模板的 Bun 锁文件记录的依赖。
+随附模板都使用 Bun。先在 daemon 主机安装 Bun，再准备所选服务的依赖。下面以 Telegram 为例；使用 Discord、WeCom 或 Fakechat 时把最后一级目录换成 `discord`、`wecom` 或 `fakechat`。这条命令会从 npm registry 下载该模板的 Bun 锁文件记录的依赖。
 
 ```sh
 cd "${PASEO_HOME:-$HOME/.paseo}/plugin-data/paseo-channel/services/telegram"
@@ -28,6 +28,7 @@ bun install --frozen-lockfile --ignore-scripts
 | Fakechat | 无需账号。可用 `FAKECHAT_PORT` 修改默认端口 8787。 | 绑定后在 daemon 主机浏览器打开 `http://127.0.0.1:8787`，发送「请回复 pong」。 |
 | Telegram | 通过 BotFather 创建机器人，把 Token 填入服务环境变量 `TELEGRAM_BOT_TOKEN`。同一机器人账号和状态目录各限一个轮询进程。 | 用已获准的 Telegram 账号私聊机器人。 |
 | Discord | 创建机器人，打开 **Message Content Intent**，邀请到共用服务器，在环境变量填写 `DISCORD_BOT_TOKEN`。 | 用已获准账号私聊；群组和提及规则按上游访问策略配置。 |
+| WeCom（企业微信） | 配置企业微信智能机器人的 `WECOM_BOT_ID` 和 `WECOM_BOT_SECRET`（环境变量或 `${PASEO_HOME:-~/.paseo}/plugin-data/paseo-channel/state/wecom/.env`）。内置 SQLite 历史与媒体解密归档，不依赖 `wecom-cli`。如需 24×7 不断档归档或多 Agent 分流，可进入该目录运行 `bun run daemon`，再改用「远程 MCP · HTTP」填入 `http://127.0.0.1:8790/mcp`。 | 用企业微信单聊或在群里发消息给机器人；同一 Bot 同时只允许一个长连接进程。若同一 Bot 使用不同状态目录，请指向相同的 `WECOM_LOCK_DIR`（或在配置中共享 `WECOM_BOT_ID` / `PASEO_CHANNEL_EXCLUSIVE`）。 |
 
 **首次私聊授权。** 已知自己的平台用户 ID 时，可以直接在 daemon 上配置允许名单。全新服务可在首次连接前创建下面的 `access.json`，把示例字符串换成自己的**用户 ID**，限制为 daemon 用户可读写。已有文件时，只更新允许名单，保留原有分组和配对记录。
 

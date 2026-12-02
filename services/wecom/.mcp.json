@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "wecom": {
+      "command": "bun",
+      "args": ["run", "--cwd", "${CLAUDE_PLUGIN_ROOT}", "--shell=bun", "--silent", "start"],
+      "env": {
+        "PASEO_CHANNEL_DISPLACED_EXIT_CODE": "49"
+      }
+    }
+  }
+}

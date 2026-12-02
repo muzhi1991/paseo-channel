@@ -23,7 +23,12 @@ function ChannelMessage({
   const color = theme.colors.foreground;
   const muted = theme.colors.foregroundMuted;
   const sender = meta.user || meta.sender_name || meta.sender;
-  const channel = source === "telegram" ? "Telegram" : source;
+  const channel =
+    source === "telegram"
+      ? "Telegram"
+      : source === "wecom"
+      ? "WeCom"
+      : source;
   const byline =
     source === "telegram" && meta.user
       ? "@" + meta.user.replace(/^@/, "")

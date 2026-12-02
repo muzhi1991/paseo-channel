@@ -15,7 +15,7 @@ Open the plugin on the **host that runs the agent**. Give each configuration a r
 
 ![The local stdio form with one argument on its own row](../assets/stdio-setup.png)
 
-For a bundled template, install Bun and prepare the dependencies for **only the service you want**. Replace `telegram` with `discord` or `fakechat` as needed. The command downloads the dependencies pinned in that service’s Bun lockfile from the npm registry.
+For a bundled template, install Bun and prepare the dependencies for **only the service you want**. Replace `telegram` with `discord`, `wecom`, or `fakechat` as needed. The command downloads the dependencies pinned in that service’s Bun lockfile from the npm registry.
 
 ```sh
 cd "${PASEO_HOME:-$HOME/.paseo}/plugin-data/paseo-channel/services/telegram"
@@ -29,6 +29,7 @@ In **服务模板**, select the template to fill the command and arguments. The 
 | Fakechat | No account. Optional `FAKECHAT_PORT` changes the default port 8787. | Open the loopback URL on the daemon host after binding. Send a message that asks for a reply. |
 | Telegram | Create a bot with BotFather and put its token in the service’s `TELEGRAM_BOT_TOKEN` environment variable. | DM the bot from an approved Telegram user ID. One poller can own each bot account and state directory. |
 | Discord | Create a bot, enable **Message Content Intent**, invite it to a shared server, and set `DISCORD_BOT_TOKEN`. | DM from an approved Discord user ID. For channels and mentions, configure the upstream group rules. |
+| WeCom | Set `WECOM_BOT_ID` and `WECOM_BOT_SECRET` (via env or `${PASEO_HOME:-~/.paseo}/plugin-data/paseo-channel/state/wecom/.env`). Includes built-in SQLite history and media decryption/archival without `wecom-cli`. For 24x7 archival or multi-agent chat routing, run `bun run daemon` in the service folder and connect via **远程 MCP · HTTP** at `http://127.0.0.1:8790/mcp`. | Send a DM or group message to the AI Bot. Only one active WebSocket process can hold a given bot account; if separate configurations share a bot with different state dirs, point them at the same `WECOM_LOCK_DIR` (or set `PASEO_CHANNEL_EXCLUSIVE`). |
 
 **Allow the first DM.** For a new Telegram or Discord setup, you can allow a known platform user ID directly on the daemon. Before the first connection, create the service’s `access.json` with the following content. Replace the example ID with your own **user ID**, keep it a string, and restrict the file to the daemon user. For an existing file, update its allowlist and preserve its other settings.
 

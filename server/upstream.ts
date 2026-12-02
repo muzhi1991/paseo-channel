@@ -43,7 +43,18 @@ export class Upstream {
       void offline.catch(() => {});
       this.stop.signal.addEventListener("abort", disconnected, { once: true });
       client.onclose = disconnected;
+      let transportError: Error | undefined;
       client.onerror = (error) => {
+        if (
+          error &&
+          typeof error === "object" &&
+          "terminal" in error &&
+          error.terminal
+        ) {
+          transportError = error;
+          disconnected();
+          return;
+        }
         if (/Maximum reconnection attempts/.test(error.message)) disconnected();
       };
       const early: ChannelEvent[] = [];
@@ -54,7 +65,7 @@ export class Upstream {
       });
       let connection: Awaited<ReturnType<typeof transportFor>> | undefined;
       let timeout: NodeJS.Timeout | undefined;
-      let transportError: Error | undefined;
+      let terminal = false;
       try {
         connection = await transportFor(
           this.binding,
@@ -94,6 +105,12 @@ export class Upstream {
         await offline;
       } catch (cause) {
         const error = transportError ?? cause;
+        terminal = Boolean(
+          error &&
+            typeof error === "object" &&
+            "terminal" in error &&
+            error.terminal,
+        );
         // SDK errors may include upstream response bodies or credentials.
         const code =
           error && typeof error === "object" && "code" in error
@@ -105,12 +122,12 @@ export class Upstream {
             : code === "ENOENT" || code === "EACCES"
             ? "找不到启动程序或缺少执行权限"
             : error instanceof Error &&
-              /^(需要|找不到|服务名|缺少环境变量|上游未|MCP 握手|连接已关闭)/.test(
+              /^(需要|找不到|服务名|缺少环境变量|上游未|MCP 握手|连接已关闭|连接已被)/.test(
                 error.message,
               )
             ? error.message
             : "MCP 连接失败，请检查命令、依赖、地址和凭据";
-        this.state = message + "，将重试";
+        this.state = terminal ? message : message + "，将重试";
       } finally {
         this.client = undefined;
         clearTimeout(timeout);
@@ -120,6 +137,7 @@ export class Upstream {
         await client.close().catch(() => {});
         this.first.resolve();
       }
+      if (terminal) break;
       await sleep(delay, undefined, { signal: this.stop.signal }).catch(
         () => {},
       );

@@ -146,6 +146,7 @@ export async function transportFor(
       args: launch.args.map(expand),
       cwd: launch.cwd ? expand(launch.cwd) : undefined,
       env: {
+        ...(process.env.PASEO_HOME ? { PASEO_HOME: process.env.PASEO_HOME } : {}),
         ...expandMap(launch.env),
         ...(probe ? { PASEO_CHANNEL_VERIFY_ONLY: "1" } : {}),
       },
