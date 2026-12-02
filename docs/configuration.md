@@ -29,7 +29,7 @@ In **服务模板**, select the template to fill the command and arguments. The 
 | Fakechat | No account. Optional `FAKECHAT_PORT` changes the default port 8787. | Open the loopback URL on the daemon host after binding. Send a message that asks for a reply. |
 | Telegram | Create a bot with BotFather and put its token in the service’s `TELEGRAM_BOT_TOKEN` environment variable. | DM the bot from an approved Telegram user ID. One poller can own each bot account and state directory. |
 | Discord | Create a bot, enable **Message Content Intent**, invite it to a shared server, and set `DISCORD_BOT_TOKEN`. | DM from an approved Discord user ID. For channels and mentions, configure the upstream group rules. |
-| WeCom | Set `WECOM_BOT_ID` and `WECOM_BOT_SECRET` (via env or `${PASEO_HOME:-~/.paseo}/plugin-data/paseo-channel/state/wecom/.env`). Includes built-in SQLite history and media decryption/archival without `wecom-cli`. For 24x7 archival or multi-agent chat routing, run `bun run daemon` in the service folder and connect via **远程 MCP · HTTP** at `http://127.0.0.1:8790/mcp`. | Send a DM or group message to the AI Bot. Only one active WebSocket process can hold a given bot account; if separate configurations share a bot with different state dirs, point them at the same `WECOM_LOCK_DIR` (or set `PASEO_CHANNEL_EXCLUSIVE`). |
+| WeCom | Choose the bundled **wecom** template or run it as an HTTP service. | DM the bot and check the reply in the same chat. See [WeCom AI Bot](#wecom-ai-bot). |
 
 **Allow the first DM.** For a new Telegram or Discord setup, you can allow a known platform user ID directly on the daemon. Before the first connection, create the service’s `access.json` with the following content. Replace the example ID with your own **user ID**, keep it a string, and restrict the file to the daemon user. For an existing file, update its allowlist and preserve its other settings.
 
@@ -40,6 +40,21 @@ In **服务模板**, select the template to fill the command and arguments. The 
 The default paths are `~/.claude/channels/telegram/access.json` and `~/.claude/channels/discord/access.json`. Use the corresponding state directory if you override `TELEGRAM_STATE_DIR` or `DISCORD_STATE_DIR`. In the alternative pairing flow, an unknown sender’s first message produces a code. Approve it using the upstream procedure and send a new message. The slash commands in the upstream guides run in Claude Code. [Telegram access](../services/telegram/ACCESS.md) · [Discord access](../services/discord/ACCESS.md)
 
 **Bring your own stdio server.** Enter its launch command directly, or put a folder under the daemon’s service catalog containing a Claude-style `.mcp.json` or an executable named `start`. Open **管理服务目录 → 刷新列表** to load it. **从 URL 安装** clones the HTTPS Git source you enter and copies the selected service into the catalog. Review downloaded code and prepare its dependencies before verifying or binding. The daemon runs it with its own user permissions. Previously installed catalog folders may retain their own launch scripts.
+
+### WeCom AI Bot
+
+Get the Bot ID and Secret for a WebSocket AI Bot in WeCom administration. On the machine running the service, prepare the template once. [WeCom SDK](https://github.com/WecomTeam/aibot-node-sdk)
+
+```sh
+cd "${PASEO_HOME:-$HOME/.paseo}/plugin-data/paseo-channel/services/wecom"
+bun install --frozen-lockfile --ignore-scripts
+```
+
+**One agent.** In the plugin settings, select **本地 · stdio → 服务模板 → wecom**. Add `WECOM_BOT_ID` and `WECOM_BOT_SECRET` to the environment, click **验证连接** and **保存服务**, then bind it from the agent’s **Channel** menu. Verify checks configuration and the MCP handshake locally. To check the WeCom credentials and delivery, DM the bot “Please reply pong in this chat” and confirm the original in Paseo and the reply in WeCom.
+
+**Several agents or continuous archiving.** Stop any stdio instance for this bot. Supply its bot credentials to the service process and run `bun run daemon` in the same directory. In Paseo, create a separate **远程 MCP · HTTP** configuration for each agent, for example `http://127.0.0.1:8790/mcp?chat_id=CHAT_ID`. Replace `CHAT_ID` with the value from an incoming message’s details or from `bun run history chats` in the service directory. Use different chat IDs to deliver to one agent per chat. Every matching connection receives the event, and the unfiltered `/mcp` matches all chats. On another host, use its reachable HTTPS endpoint and enter the service’s `WECOM_HTTP_TOKEN` in Paseo’s Bearer field. The HTTP service requires this separate token when listening on a non-loopback address.
+
+The service archives messages delivered to the bot in SQLite and stores decrypted attachments on the service host. Push filters act after archiving. Sessions with a chat filter also scope history and reply tools to matching chats. Anyone given the shared HTTP token can open a new session with a different filter. [Service reference (Chinese)](../services/wecom/README.md)
 
 ### HTTP services
 

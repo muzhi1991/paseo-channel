@@ -5,7 +5,7 @@
 1. **本地 stdio 模式（默认）**：符合 Claude Channel 协议（`.mcp.json`），可直接在 **Paseo Channel → 添加服务 → 本地 · stdio → 服务模板 → wecom** 选中并一对一绑定到某个 Agent。随绑定 Agent 启停。
 2. **后台 HTTP 守护进程模式（`--http`）**：通过 `bun run daemon` / `npm run listen` 独立常驻运行，24×7 保持唯一 WebSocket 长连接并持续归档所有消息与附件，同时暴露 **Streamable HTTP MCP** 接口（含独立 GET SSE 事件流、可选 Bearer Token、可选按会话路由分流），可在 Paseo Channel 中配置为「远程 MCP · HTTP」服务，支持**同一个 Bot 按不同群/单聊分流给多个 Agent**。
 
-> 两种模式共享同一把 OS 级 SQLite 独占锁（按 `WECOM_BOT_ID` 和 `WECOM_STATE_DIR`）。如果在同一台机器上为同一个 Bot 使用了不同的 `WECOM_STATE_DIR`，必须通过相同的 `WECOM_LOCK_DIR`（默认 `<state-dir>/locks`）共享锁目录，才能跨目录阻止双开抢占长连接。
+> 同一 Bot 同时运行一个长连接进程。本机同一系统用户默认在 `~/.cache/paseo-channel/wecom/` 按 Bot ID 加锁，状态目录也有独立锁。自定义 `WECOM_LOCK_DIR` 时，同一 Bot 的所有进程须使用同一锁目录。
 
 ---
 
@@ -39,7 +39,7 @@ bun install --frozen-lockfile --ignore-scripts
 | `WECOM_BOT_ID` | 企业微信智能机器人 Bot ID（必填） | — |
 | `WECOM_BOT_SECRET` | 企业微信智能机器人 Secret（必填） | — |
 | `WECOM_STATE_DIR` | 数据库、媒体与 `.env` 所在目录 | `${PASEO_HOME:-~/.paseo}/plugin-data/paseo-channel/state/wecom` |
-| `WECOM_LOCK_DIR` | OS 级 SQLite 独占锁目录（同 Bot 不同状态目录需显式共享同一目录） | `<state-dir>/locks` |
+| `WECOM_LOCK_DIR` | 按 Bot ID 加锁的目录 | `~/.cache/paseo-channel/wecom` |
 | `WECOM_WS_URL` | 私有部署自定义 WebSocket 地址（可选） | SDK 默认地址 |
 | `WECOM_HTTP_HOST` | HTTP 守护进程监听地址 | `127.0.0.1` |
 | `WECOM_HTTP_PORT` | HTTP 守护进程监听端口 | `8790` |
@@ -70,7 +70,8 @@ bun install --frozen-lockfile --ignore-scripts
    ```
 2. 在 Paseo 打开 **设置 → 宿主 → 插件 → Paseo Channel → 添加服务 → 本地 · stdio → 服务模板 → wecom**。
 3. 在环境变量中添加 `WECOM_BOT_ID` 和 `WECOM_BOT_SECRET`（或者提前写入 `~/.paseo/plugin-data/paseo-channel/state/wecom/.env`）。
-4. 点击 **验证连接**（自动识别 `PASEO_CHANNEL_VERIFY_ONLY=1`，仅做只读配置验证与 MCP 握手，不修改/迁移已有数据库、不写锁文件、不抢占线上长连接），保存后在 Agent 输入框旁点 **Channel** 绑定即可。
+4. 点击 **验证连接**（自动识别 `PASEO_CHANNEL_VERIFY_ONLY=1`，仅做只读配置验证与 MCP 握手，不修改/迁移已有数据库、不写锁文件、不抢占线上长连接），保存后在 Agent 输入框旁点 **Channel** 绑定。
+5. 从企业微信私聊该机器人「请在这里回复 pong」。在 Agent 时间线核对原文，并在企微原聊天确认回复。
 
 ### 模式 2：后台常驻 HTTP 守护进程（不断档归档 + 多 Agent 分流）
 
@@ -79,7 +80,8 @@ bun install --frozen-lockfile --ignore-scripts
    WECOM_BOT_ID=your-bot-id
    WECOM_BOT_SECRET=your-bot-secret
    WECOM_HTTP_PORT=8790
-   WECOM_HTTP_TOKEN=optional-secret-token
+   # 使用 HTTP 鉴权时取消下一行注释，填入自行生成的随机密钥。
+   # WECOM_HTTP_TOKEN=
    ```
 2. 启动后台守护进程（前台调试或 tmux/nohup 后台均可）：
    ```sh
@@ -93,7 +95,8 @@ bun install --frozen-lockfile --ignore-scripts
      - `http://127.0.0.1:8790/mcp?chat_id=wrXXXXXX`
      - `http://127.0.0.1:8790/mcp?chat_type=single`
      - `http://127.0.0.1:8790/mcp?chat_name=研发群`
-   - 如配置了 `WECOM_HTTP_TOKEN`，填入 Bearer Token 栏。
+   - 如配置了 `WECOM_HTTP_TOKEN`，填入 Bearer Token 栏。验证并保存，再从目标 Agent 的 **Channel** 菜单绑定。
+   - 在已收到消息后执行 `bun run history chats` 可查真实会话 ID。每个匹配的连接都会收到推送，一个群只交给一个 Agent 时请使用互不重叠的 `chat_id`。
 
 ---
 
@@ -111,12 +114,12 @@ bun install --frozen-lockfile --ignore-scripts
 ## 本地工具 CLI
 
 ```sh
-bun run history -- status
-bun run history -- latest --limit 20
-bun run history -- search --query "周报"
-bun run history -- chats
-bun run history -- rename --chat-id wrXXXX --name "研发群"
-bun run history -- retry-media --limit 20
+bun run history status
+bun run history latest --limit 20
+bun run history search --query "周报"
+bun run history chats
+bun run history rename --chat-id wrXXXX --name "研发群"
+bun run history retry-media --limit 20
 ```
 
 ## 测试

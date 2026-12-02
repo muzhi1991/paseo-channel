@@ -8,7 +8,7 @@ QA signs off in a release chat, but the release plan and earlier decisions are i
 
 ### 1. Bind the channel to an agent
 
-Open **Release desk**, click **Channel** beside the composer, then select a service you saved in the plugin settings. This example uses **fakechat**, a local browser chat. You can choose a configured Telegram, Discord or other Claude Channel MCP service the same way.
+Open **Release desk**, click **Channel** beside the composer, then select a service you saved in the plugin settings. This example uses **fakechat**, a local browser chat. You can choose a configured WeCom, Telegram, Discord or other Claude Channel MCP service the same way.
 
 ![The Channel menu in the Release desk agent offers the saved fakechat service](assets/agent-binding.png)
 
@@ -17,6 +17,12 @@ Open **Release desk**, click **Channel** beside the composer, then select a serv
 In Fakechat, QA sends “QA passed for v1.4. Please prepare the release checklist.” Paseo delivers the text to **Release desk** automatically. Its timeline shows **fakechat · web** above the original message. If the agent is busy, the message waits for its next available turn. To answer in the external chat, the agent calls the channel’s reply tool when the service provides one.
 
 ![Release desk receives the QA sign-off in its timeline with fakechat as the source and web as the sender](assets/agent-injection.png)
+
+## Connect a WeCom AI Bot
+
+For one agent, use the bundled **wecom** template. Install its Bun dependencies on the Paseo host, enter the bot’s **Bot ID** and **Secret**, verify and save the service, then select it from the agent’s **Channel** menu. DM the bot “Please reply pong here.” A message in Paseo and a reply in the same WeCom chat confirm both directions.
+
+For continuous archiving or separate agents for different chats, run one WeCom HTTP service and bind each agent to a URL filtered by chat ID. [WeCom setup and routing](docs/configuration.md#wecom-ai-bot)
 
 ## Try it with Fakechat
 
@@ -43,7 +49,7 @@ To use a hosted channel, choose **远程 MCP · HTTP**, enter the server URL and
 
 ### How routing works
 
-Each binding has its own upstream MCP connection and a tool endpoint for one agent. Two HTTP configurations may use the same server URL. That server must send each conversation’s notifications to its originating MCP session. Incoming `notifications/claude/channel` events carry the text. Reply tool names and arguments come from the upstream server.
+Each binding has its own upstream MCP connection and a tool endpoint for one agent. Two HTTP configurations may use the same server URL. The server selects the sessions that receive each notification. For example, the WeCom service pushes a group message to every session whose chat filter matches. Incoming `notifications/claude/channel` events carry the text. Reply tool names and arguments come from the upstream server.
 
 Each agent can own one configuration at a time. The plugin holds up to 100 incoming events in memory while its agent is busy or awaiting approval. Unbinding revokes the endpoint and discards queued events. For the resource and privacy implications, see the [configuration guide](docs/configuration.md#data-and-permissions).
 
@@ -51,6 +57,6 @@ To implement a server for another platform, see the [channel server contract and
 
 ### Development and distribution
 
-- From a developer checkout, run `npm run typecheck` and `npm test`. Having Bun installed enables the Telegram process-lock test.
+- From a developer checkout, run `npm run typecheck` and `npm test`. With Bun installed, also run `npm run test:wecom` for the service tests.
 - For Git installation and registry submission, see [Publishing](docs/publishing.md). The Git distribution uses the committed npm lockfile.
 - The plugin and bundled channel servers use [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for the upstream revision, attribution and local changes.

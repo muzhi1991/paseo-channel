@@ -8,7 +8,7 @@
 
 ### 1. 在目标 Agent 里绑定 Channel
 
-打开 **Release desk**，点输入框旁的 **Channel**，选择已在插件设置中保存的服务。图中选的是本地浏览器聊天服务 **fakechat**。换成已配置的 Telegram、Discord 或其他兼容 Claude Channel 的 MCP 服务，绑定方式相同。
+打开 **Release desk**，点输入框旁的 **Channel**，选择已在插件设置中保存的服务。图中选的是本地浏览器聊天服务 **fakechat**。换成已配置的 企业微信、Telegram、Discord 或其他兼容 Claude Channel 的 MCP 服务，绑定方式相同。
 
 ![Release desk 会话的 Channel 菜单中显示可绑定的 fakechat 服务](assets/agent-binding.png)
 
@@ -18,11 +18,17 @@
 
 ![Release desk 的时间线收到来自 fakechat 的消息，正文要求在 v1.4 验收通过后准备发布清单](assets/agent-injection.png)
 
+## 接入企业微信智能机器人
+
+一个机器人对接一个 Agent 时，用内置 **wecom** 模板即可。在 Paseo 宿主安装模板的 Bun 依赖，填写机器人的 **Bot ID** 和 **Secret**，验证并保存，再从目标 Agent 的 **Channel** 菜单绑定。私聊机器人「请在这里回复 pong」，在 Paseo 时间线看到原文、在同一企微聊天看到回复，就验证了双向收发。
+
+需要在 Agent 离线期间继续归档，或把不同群交给不同 Agent 时，只启动一个常驻 HTTP 服务，再给各 Agent 绑定按会话 ID 过滤的地址。[企业微信配置与分流指南](docs/configuration.zh-CN.md#企业微信智能机器人)
+
 ## 用 Fakechat 验证收发
 
 Fakechat 在 daemon 所在机器上提供一个浏览器聊天窗口，可直接验证收发，无需机器人账号。
 
-1. 在 **Paseo 0.18.0 或以上**的 daemon 主机准备好 Node.js 22 或以上及 npm。本地三个随附模板还需要 Bun。从 GitHub 直接安装：
+1. 在 **Paseo 0.18.0 或以上**的 daemon 主机准备好 Node.js 22 或以上及 npm。本地随附模板还需要 Bun。从 GitHub 直接安装：
 
    ```sh
    paseo plugin install git:muzhi1991/paseo-channel
@@ -43,7 +49,7 @@ Fakechat 在 daemon 所在机器上提供一个浏览器聊天窗口，可直接
 
 ### 消息如何找到 Agent
 
-每个绑定有独立的 MCP 会话。插件将这个会话收到的 `notifications/claude/channel` 通知送给选定的 Agent；上游提供工具名、参数和回复方式。多个配置可以使用同一 HTTP 地址，上游须把各自的回包推送到发起调用的 MCP 会话。
+每个绑定有独立的 MCP 会话。插件将这个会话收到的 `notifications/claude/channel` 通知送给选定的 Agent；上游提供工具名、参数和回复方式。多个配置可以使用同一 HTTP 服务。由上游决定哪些 MCP 会话收到一条通知，例如企微会向每个匹配该群的连接推送群消息。
 
 一个 Agent 同时绑定一条配置。Agent 忙碌或等待批准时，插件最多在内存中保留 100 条消息。解绑会撤销工具地址并清空待投递消息。[配置、配对与排障](docs/configuration.zh-CN.md)
 
@@ -51,6 +57,6 @@ Fakechat 在 daemon 所在机器上提供一个浏览器聊天窗口，可直接
 
 ### 开发与发布
 
-- 在开发目录运行 `npm run typecheck` 和 `npm test`。安装 Bun 后也会运行 Telegram 进程锁测试。
+- 在开发目录运行 `npm run typecheck` 和 `npm test`。安装 Bun 后，再运行 `npm run test:wecom` 验证企业微信服务。
 - [发布指南](docs/publishing.md)包含 Git 安装方法和 Paseo 插件市场申请入口。
-- 本插件和三个随附服务使用 [Apache-2.0](LICENSE)。上游版本、署名及本地修改见 [NOTICE](NOTICE)。
+- 本插件和四个随附服务使用 [Apache-2.0](LICENSE)。上游版本、署名及本地修改见 [NOTICE](NOTICE)。

@@ -28,9 +28,9 @@ bun install --frozen-lockfile --ignore-scripts
 | Fakechat | 无需账号。可用 `FAKECHAT_PORT` 修改默认端口 8787。 | 绑定后在 daemon 主机浏览器打开 `http://127.0.0.1:8787`，发送「请回复 pong」。 |
 | Telegram | 通过 BotFather 创建机器人，把 Token 填入服务环境变量 `TELEGRAM_BOT_TOKEN`。同一机器人账号和状态目录各限一个轮询进程。 | 用已获准的 Telegram 账号私聊机器人。 |
 | Discord | 创建机器人，打开 **Message Content Intent**，邀请到共用服务器，在环境变量填写 `DISCORD_BOT_TOKEN`。 | 用已获准账号私聊；群组和提及规则按上游访问策略配置。 |
-| WeCom（企业微信） | 配置企业微信智能机器人的 `WECOM_BOT_ID` 和 `WECOM_BOT_SECRET`（环境变量或 `${PASEO_HOME:-~/.paseo}/plugin-data/paseo-channel/state/wecom/.env`）。内置 SQLite 历史与媒体解密归档，不依赖 `wecom-cli`。如需 24×7 不断档归档或多 Agent 分流，可进入该目录运行 `bun run daemon`，再改用「远程 MCP · HTTP」填入 `http://127.0.0.1:8790/mcp`。 | 用企业微信单聊或在群里发消息给机器人；同一 Bot 同时只允许一个长连接进程。若同一 Bot 使用不同状态目录，请指向相同的 `WECOM_LOCK_DIR`（或在配置中共享 `WECOM_BOT_ID` / `PASEO_CHANNEL_EXCLUSIVE`）。 |
+| 企业微信 | 选择内置 **wecom** 模板，也可在服务主机上独立运行 HTTP 服务。 | 私聊机器人并在原聊天确认回复。[企业微信智能机器人](#企业微信智能机器人) |
 
-**首次私聊授权。** 已知自己的平台用户 ID 时，可以直接在 daemon 上配置允许名单。全新服务可在首次连接前创建下面的 `access.json`，把示例字符串换成自己的**用户 ID**，限制为 daemon 用户可读写。已有文件时，只更新允许名单，保留原有分组和配对记录。
+**Telegram 和 Discord 首次私聊授权。** 已知自己的平台用户 ID 时，可以直接在 daemon 上配置允许名单。全新服务可在首次连接前创建下面的 `access.json`，把示例字符串换成自己的**用户 ID**，限制为 daemon 用户可读写。已有文件时，只更新允许名单，保留原有分组和配对记录。
 
 ```json
 {"dmPolicy":"allowlist","allowFrom":["123456789"],"groups":{},"pending":{}}
@@ -39,6 +39,21 @@ bun install --frozen-lockfile --ignore-scripts
 默认文件为 `~/.claude/channels/telegram/access.json` 或 `~/.claude/channels/discord/access.json`。指定了 `TELEGRAM_STATE_DIR` 或 `DISCORD_STATE_DIR` 时使用相应目录。也可以使用上游配对流程：陌生用户首次私聊会收到配对码，批准后需重新发送消息。上游文档中的斜杠命令在 Claude Code 中运行。[Telegram 访问规则](../services/telegram/ACCESS.md) · [Discord 访问规则](../services/discord/ACCESS.md)
 
 **自己的 stdio 服务。** 可以直接填启动程序和参数，也可以在 daemon 的服务目录下新建子目录，提供 Claude 格式的 `.mcp.json` 或名为 `start` 的可执行脚本，再点 **管理服务目录 → 刷新列表**。点 **从 URL 安装** 会克隆你提供的 HTTPS Git 来源，将所选服务复制到目录。请在验证或绑定前检查代码、准备依赖，服务将以 daemon 用户身份运行。已有服务目录可能保留旧版或自行修改的启动脚本。
+
+### 企业微信智能机器人
+
+在企业微信后台获取支持 WebSocket 长连接的智能机器人的 Bot ID 和 Secret。在运行服务的主机上为模板安装一次依赖。[企业微信官方 SDK](https://github.com/WecomTeam/aibot-node-sdk)
+
+```sh
+cd "${PASEO_HOME:-$HOME/.paseo}/plugin-data/paseo-channel/services/wecom"
+bun install --frozen-lockfile --ignore-scripts
+```
+
+**一个 Agent 接收消息。** 在插件设置中选择 **本地 · stdio → 服务模板 → wecom**，在环境变量中填入 `WECOM_BOT_ID` 和 `WECOM_BOT_SECRET`，点 **验证连接 → 保存服务**，然后在目标 Agent 的 **Channel** 菜单中绑定。验证连接会在本地检查配置并完成 MCP 握手。要确认企微凭据有效且双向可达，私聊机器人「请在这里回复 pong」，核对 Paseo 时间线的原文和企微原聊天里的回复。
+
+**多个 Agent 分群接收，或需要持续归档。** 先停止占用该机器人的 stdio 实例，为服务进程设置机器人凭据，在上述目录运行 `bun run daemon`。为每个 Agent 各建一条 **远程 MCP · HTTP** 配置，例如 `http://127.0.0.1:8790/mcp?chat_id=CHAT_ID`。将 `CHAT_ID` 换成来信详情里的 `chat_id`，也可在服务目录执行 `bun run history chats` 查看已归档会话。每个群只交给一个 Agent 时，分别填不同的会话 ID。过滤条件有重叠时，所有匹配的连接都会收到消息，未加条件的 `/mcp` 匹配全部会话。服务部署在其他主机时，填 Paseo 能访问的 HTTPS 地址。监听非回环地址时，服务要求配置独立的 `WECOM_HTTP_TOKEN`，把它填到 Paseo 的 Bearer Token 栏。
+
+服务将机器人实际收到的消息存入本机 SQLite，解密的附件也保存在服务主机。推送过滤在归档之后生效。按聊天过滤的 HTTP 会话同时限制历史查询和回复的范围。持有共享 HTTP Token 的客户端可以选用其他过滤条件新建会话。[服务参数、数据目录与历史工具](../services/wecom/README.md)
 
 ### HTTP 服务
 
