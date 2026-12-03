@@ -29,6 +29,7 @@ export const serviceSchema = z.object({
   label: z.string().trim().min(1),
   target,
   agentId: z.string().min(1).nullable(),
+  boundAt: z.string().datetime().optional(),
 });
 export type Service = z.infer<typeof serviceSchema>;
 export type Binding = Service & { agentId: string };
@@ -51,7 +52,11 @@ export const channels = defineSettings({
 export const availability = defineSubscription({
   name: "channel.availability",
   input: z.object({}),
-  event: z.object({ free: z.boolean(), owners: z.array(z.string()) }),
+  event: z.object({
+    free: z.boolean(),
+    owners: z.array(z.string()),
+    releaseRevision: z.string().optional(),
+  }),
 });
 const draft = z.object({
   id: z.string().optional(),
@@ -88,8 +93,8 @@ export const status = defineRpc({
 });
 export const checkOwner = defineRpc({
   name: "channel.check-owner",
-  input: z.object({ id: z.string() }),
-  output: z.object({ error: z.string().optional() }),
+  input: z.object({ id: z.string(), agentId: z.string().optional() }),
+  output: z.object({ error: z.string().optional(), boundAt: z.string().optional() }),
 });
 export const activate = defineRpc({
   name: "channel.activate",

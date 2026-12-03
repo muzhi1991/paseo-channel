@@ -3,19 +3,15 @@
 企业微信智能机器人（`@wecom/aibot-node-sdk`）的 Claude Channel MCP 服务，**不依赖 `wecom-cli`**。内置本地 SQLite 消息历史，并自动下载、解密和归档媒体文件，同时支持两种运行模式，共享同一套核心代码与状态目录：
 
 1. **本地 stdio 模式（默认）**：符合 Claude Channel 协议（`.mcp.json`），可直接在 **Paseo Channel → 添加服务 → 本地 · stdio → 服务模板 → wecom** 选中并一对一绑定到某个 Agent。随绑定 Agent 启停。
-2. **后台 HTTP 守护进程模式（`--http`）**：通过 `bun run daemon` / `npm run listen` 独立常驻运行，24×7 保持唯一 WebSocket 长连接并持续归档所有消息与附件，同时暴露 **Streamable HTTP MCP** 接口（含独立 GET SSE 事件流、可选 Bearer Token、可选按会话路由分流），可在 Paseo Channel 中配置为「远程 MCP · HTTP」服务，支持**同一个 Bot 按不同群/单聊分流给多个 Agent**。
+2. **后台 HTTP 守护进程模式（`--http`）**：通过 `node dist/server.mjs --http` / `npm run listen` 独立常驻运行，24×7 保持唯一 WebSocket 长连接并持续归档所有消息与附件，同时暴露 **Streamable HTTP MCP** 接口（含独立 GET SSE 事件流、可选 Bearer Token、可选按会话路由分流），可在 Paseo Channel 中配置为「远程 MCP · HTTP」服务，支持**同一个 Bot 按不同群/单聊分流给多个 Agent**。
 
 > 同一 Bot 同时运行一个长连接进程。本机同一系统用户默认在 `~/.cache/paseo-channel/wecom/` 按 Bot ID 加锁，状态目录也有独立锁。自定义 `WECOM_LOCK_DIR` 时，同一 Bot 的所有进程须使用同一锁目录。
 
 ---
 
-## 依赖安装
+## 运行环境
 
-需要 [Bun](https://bun.sh/)（与 `paseo-channel` 内置的 Telegram / Discord 模板一致，使用内置 `bun:sqlite`，无 C++ 原生编译依赖）：
-
-```sh
-bun install --frozen-lockfile --ignore-scripts
-```
+通过插件绑定时使用 Paseo 自带的 Node。独立在终端运行 HTTP 服务和历史查询工具时，使用支持 `node:sqlite` 的 Node 22.13 或以上版本。
 
 ---
 
@@ -63,11 +59,7 @@ bun install --frozen-lockfile --ignore-scripts
 
 ### 模式 1：Paseo Channel 本地 · stdio（直接绑定）
 
-1. 在 `paseo-channel` 服务目录安装依赖：
-   ```sh
-   cd "${PASEO_HOME:-$HOME/.paseo}/plugin-data/paseo-channel/services/wecom"
-   bun install --frozen-lockfile --ignore-scripts
-   ```
+1. 在宿主安装 Paseo Channel 插件。
 2. 在 Paseo 打开 **设置 → 宿主 → 插件 → Paseo Channel → 添加服务 → 本地 · stdio → 服务模板 → wecom**。
 3. 在环境变量中添加 `WECOM_BOT_ID` 和 `WECOM_BOT_SECRET`（或者提前写入 `~/.paseo/plugin-data/paseo-channel/state/wecom/.env`）。
 4. 点击 **验证连接**（自动识别 `PASEO_CHANNEL_VERIFY_ONLY=1`，仅做只读配置验证与 MCP 握手，不修改/迁移已有数据库、不写锁文件、不抢占线上长连接），保存后在 Agent 输入框旁点 **Channel** 绑定。
@@ -85,7 +77,7 @@ bun install --frozen-lockfile --ignore-scripts
    ```
 2. 启动后台守护进程（前台调试或 tmux/nohup 后台均可）：
    ```sh
-   bun run daemon
+   node dist/server.mjs --http
    # 或 npm run listen
    ```
    服务监听 `http://127.0.0.1:8790/mcp`（健康检查：`GET http://127.0.0.1:8790/healthz`）。
@@ -96,7 +88,7 @@ bun install --frozen-lockfile --ignore-scripts
      - `http://127.0.0.1:8790/mcp?chat_type=single`
      - `http://127.0.0.1:8790/mcp?chat_name=研发群`
    - 如配置了 `WECOM_HTTP_TOKEN`，填入 Bearer Token 栏。验证并保存，再从目标 Agent 的 **Channel** 菜单绑定。
-   - 在已收到消息后执行 `bun run history chats` 可查真实会话 ID。每个匹配的连接都会收到推送，一个群只交给一个 Agent 时请使用互不重叠的 `chat_id`。
+   - 在已收到消息后执行 `node dist/history.mjs chats` 可查真实会话 ID。每个匹配的连接都会收到推送，一个群只交给一个 Agent 时请使用互不重叠的 `chat_id`。
 
 ---
 
@@ -114,12 +106,12 @@ bun install --frozen-lockfile --ignore-scripts
 ## 本地工具 CLI
 
 ```sh
-bun run history status
-bun run history latest --limit 20
-bun run history search --query "周报"
-bun run history chats
-bun run history rename --chat-id wrXXXX --name "研发群"
-bun run history retry-media --limit 20
+node dist/history.mjs status
+node dist/history.mjs latest --limit 20
+node dist/history.mjs search --query "周报"
+node dist/history.mjs chats
+node dist/history.mjs rename --chat-id wrXXXX --name "研发群"
+node dist/history.mjs retry-media --limit 20
 ```
 
 ## 测试

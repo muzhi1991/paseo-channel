@@ -12,6 +12,7 @@ import {
 } from "node:fs/promises";
 import { constants } from "node:fs";
 import { execFile } from "node:child_process";
+import { ensureBuiltins } from "./builtins.ts";
 import { promisify } from "node:util";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -101,6 +102,7 @@ async function listEntries(root: string, folder: string) {
 }
 export async function listCatalog() {
   const root = directory();
+  await ensureBuiltins(root);
   await mkdir(root, { recursive: true, mode: 0o700 });
   const folders = (await readdir(root, { withFileTypes: true })).filter(
     (f) => f.isDirectory() && segment(f.name),
@@ -124,6 +126,7 @@ export async function template(
   entry: string,
 ): Promise<Launcher> {
   if (!segment(folder)) throw Error("服务目录无效");
+  await ensureBuiltins(directory());
   const root = path.join(directory(), folder);
   if (!(await lstat(root)).isDirectory()) throw Error("服务目录不存在");
   const file = path.join(root, ".mcp.json");
@@ -136,6 +139,34 @@ export async function template(
     throw Error("找不到可执行的 start 脚本");
   return { command: path.join(root, "start"), args: [], cwd: root, env: {} };
 }
+// Resolve only the bundled template's exact launch signature. Custom MCP commands
+// keep their interpreter. Resolve execPath on each spawn so app upgrades can move it.
+export async function runtimeLaunch(launch: Launcher): Promise<Launcher> {
+  const name = path.basename(launch.cwd);
+  if (!["discord", "telegram", "wecom", "fakechat"].includes(name) ||
+      launch.cwd !== path.join(directory(), name)) return launch;
+  const entry = path.join(launch.cwd, "dist", "server.mjs");
+  const legacy = ["run", "--cwd", launch.cwd, "--shell=bun", "--silent", "start"];
+  const oldPreset = launch.command === "bun" && JSON.stringify(launch.args) === JSON.stringify(legacy);
+  const nodePreset = launch.command === "node" && launch.args.length === 1 && path.normalize(launch.args[0]) === entry;
+  if (!oldPreset && !nodePreset) return launch;
+  await ensureBuiltins(directory());
+  if (oldPreset) {
+    // An edited package or manifest can deliberately keep the Bun launcher.
+    const current = await template(name, name).catch(() => null);
+    if (current?.command !== "node" || current.args.length !== 1 || path.normalize(current.args[0]) !== entry) return launch;
+  }
+  if (name === "telegram" || name === "wecom") {
+    let sqlite;
+    try { sqlite = process.getBuiltinModule?.("node:sqlite"); } catch {}
+    if (!sqlite) throw Error("此 Channel 需要宿主支持 node:sqlite，请更新 Paseo 或宿主 Node.js");
+  }
+  return {
+    ...launch, command: process.execPath, args: [entry],
+    env: { ...launch.env, ...(process.versions.electron && { ELECTRON_RUN_AS_NODE: "1" }) },
+  };
+}
+
 export function repository(source: string) {
   let url: URL;
   try {

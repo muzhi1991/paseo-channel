@@ -164,8 +164,6 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.main) {
-  void main().catch((error) => {
-    output({ ok: false, error: error instanceof Error ? error.message : String(error) }, 1);
-  });
-}
+void main().catch((error) => {
+  output({ ok: false, error: error instanceof Error ? error.message : String(error) }, 1);
+});

@@ -4,8 +4,8 @@ Paseo accepts a public GitHub repository as the source of a registry listing. Th
 
 ### Prepare the revision
 
-1. Run `npm ci`, `npm run typecheck` and `npm test` from a clean checkout. Use a temporary `PASEO_HOME` to try installation without writing to your regular service catalog. When Bun is installed, also run `npm run test:wecom` (which runs `bun install --frozen-lockfile --ignore-scripts` and `bun test` inside `services/wecom`) so the full WeCom integration suite runs against locked dependencies; root `npm test` skips Bun-dependent WeCom execution checks when Bun is absent.
-2. Include the runtime entry points, npm lockfile, four template directories (`discord`, `fakechat`, `telegram`, and `wecom` — with `wecom` carrying an Apache-2.0 `LICENSE` matching this repository) with their Bun locks and licenses, plugin manifest, both overviews, and the images under `assets/` in the commit.
+1. Use Node 22+, npm and Bun 1.3.11. From a clean checkout run `npm ci --ignore-scripts`. After editing a channel in `services/<name>/`, update its Bun lockfile alongside any dependency change. The source of the host plugin lives in `client/contribute.tsx`, `server/contribute.ts` and their imports.
+2. Run `npm run build` at the repository root. It builds the plugin, four services and the WeCom history CLI from locked dependencies, and regenerates their license notices. Commit source, lockfiles and the matching `dist/` files together. When a service gains a source file, add it to `SHIPPED_FILES` in `server/seed-services.mjs`. The build uses that list to assemble an isolated source tree. Run `npm run typecheck`, `npm test` and `npm run test:wecom`. The **Release bundles** workflow rebuilds on pushes and PRs, detects modified and untracked build output, and exercises the installed templates without service dependencies.
 3. Push the intended revision to your public GitHub repository. Record its full commit SHA. On a test host, replace `OWNER` and `COMMIT_SHA` below, install that revision, and confirm the Fakechat send/reply example in the README.
 
    ```sh
@@ -13,7 +13,9 @@ Paseo accepts a public GitHub repository as the source of a registry listing. Th
    paseo plugin ls paseo-channel
    ```
 
-The managed Git build installs locked production dependencies and copies bundled template sources into the host’s service catalog. A user separately prepares the dependencies of the local services they choose. HTTP-only setups do not need Bun.
+Paseo loads the prebuilt plugin directly. At first use the server expands its embedded service catalog locally. It uses the active Node executable for bundled launchers (including the desktop Electron helper); no install-time command runs. Keep the Node SQLite adapter in `scripts/node-sqlite.mjs` in sync with the vendored services when updating dependencies. New installations show WeCom, Telegram and Discord. To test Fakechat in a developer checkout, run `PASEO_HOME=/path/to/test-host node scripts/seed-services.mjs --example`. Existing Fakechat installations continue to receive updates. The seeder preserves local edits. Restart a separately operated HTTP daemon to pick up a new version.
+
+[中文维护流程](publishing.zh-CN.md)
 
 ### Submit the listing
 

@@ -8,6 +8,12 @@ Copyright 2026 Anthropic, PBC. Licensed under the Apache License, Version 2.0.
 Source revision: 0fbfda5a91f4adc311daca25acc99132f40f0b6e
 https://github.com/anthropics/claude-plugins-official/tree/0fbfda5a91f4adc311daca25acc99132f40f0b6e/external_plugins
 
-Local changes: the three service package manifests run preinstalled dependencies.
+Local changes: the three service package manifests launch prebuilt JavaScript using the host Node.js runtime.
+The Telegram release bundle uses Node.js SQLite. Fakechat uses Node.js HTTP and ws.
 The Telegram server includes local polling locks and handling for verification
 without polling. The original license is included in each service directory.
+
+The bundled JavaScript dependencies are attributed in server/dist/THIRD-PARTY.txt
+and services/<name>/dist/THIRD-PARTY.txt. The Discord verification probe skips
+external login. Normal operation connects to the configured Discord bot. Fakechat closes its
+local web listener when the MCP client disconnects.

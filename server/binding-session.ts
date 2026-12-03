@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Binding, Service } from "../shared/channel.ts";
+import { runtimeLaunch } from "./catalog.ts";
 import { readLaunch } from "./config.ts";
 import { Delivery, type ChannelAgent } from "./delivery.ts";
 import { exposeTools } from "./tools.ts";
@@ -11,7 +12,7 @@ export function sameTarget(a: Service, b: Service) {
 
 export async function exclusiveKeys(service: Service): Promise<string[]> {
   if (service.target.type !== "stdio") return [];
-  const launch = await readLaunch(service);
+  const launch = await runtimeLaunch(await readLaunch(service));
   const env = Object.entries(launch.env).sort(([a], [b]) => a.localeCompare(b));
   const digest = (value: string) =>
     createHash("sha256").update(value).digest("hex");

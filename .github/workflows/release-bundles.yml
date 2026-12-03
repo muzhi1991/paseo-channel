@@ -1,0 +1,33 @@
+name: Release bundles
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: npm ci --ignore-scripts
+      - name: Rebuild release artifacts from scratch
+        run: |
+          rm -f client/dist/*.mjs server/dist/*.mjs server/dist/THIRD-PARTY.txt
+          rm -f services/*/dist/*.mjs services/*/dist/THIRD-PARTY.txt
+          npm run build
+      - name: Verify committed bundles match source and locks
+        run: |
+          changes=$(git status --porcelain --untracked-files=all)
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "Run npm run build and commit the updated files."
+            exit 1
+          fi
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:wecom

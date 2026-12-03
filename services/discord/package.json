@@ -3,9 +3,9 @@
   "version": "0.0.1",
   "license": "Apache-2.0",
   "type": "module",
-  "bin": "./server.ts",
+  "bin": "./dist/server.mjs",
   "scripts": {
-    "start": "bun --no-install server.ts"
+    "start": "node dist/server.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",

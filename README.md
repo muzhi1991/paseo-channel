@@ -18,32 +18,18 @@ In Fakechat, QA sends “QA passed for v1.4. Please prepare the release checklis
 
 ![Release desk receives the QA sign-off in its timeline with fakechat as the source and web as the sender](assets/agent-injection.png)
 
-## Connect a WeCom AI Bot
+## Install and connect a WeCom AI Bot
 
-For one agent, use the bundled **wecom** template. Install its Bun dependencies on the Paseo host, enter the bot’s **Bot ID** and **Secret**, verify and save the service, then select it from the agent’s **Channel** menu. DM the bot “Please reply pong here.” A message in Paseo and a reply in the same WeCom chat confirm both directions.
-
-For continuous archiving or separate agents for different chats, run one WeCom HTTP service and bind each agent to a URL filtered by chat ID. [WeCom setup and routing](docs/configuration.md#wecom-ai-bot)
-
-## Try it with Fakechat
-
-Fakechat gives you a browser chat on the daemon host. You can test both directions without creating a bot account.
-
-1. Install the plugin on a Paseo **0.18.0 or later** host. Install directly from GitHub with the commands below. Use Node.js 22 or later and npm on the daemon host. The bundled local servers also use Bun.
+1. Install the plugin on the Paseo host running the agent. On desktop the built-in channels use Paseo’s own Node runtime. To install from Git using the CLI:
 
    ```sh
    paseo plugin install git:muzhi1991/paseo-channel
-   paseo plugin ls paseo-channel
    ```
 
-2. Prepare Fakechat’s dependencies once on the daemon host.
+2. In **Settings → Host → Plugins → Paseo Channel**, select **添加服务 → 本地 · stdio → wecom**. Enter the bot’s **Bot ID** and **Secret**, verify the connection and save.
+3. Bind the saved service from the agent’s **Channel** menu. DM the bot “Please reply pong here.” Check the incoming message in Paseo and the reply in the original chat.
 
-   ```sh
-   cd "${PASEO_HOME:-$HOME/.paseo}/plugin-data/paseo-channel/services/fakechat"
-   bun install --frozen-lockfile --ignore-scripts
-   ```
-
-3. In **Settings → Host → Plugins → Paseo Channel**, choose **添加服务** (Add service) → **本地 · stdio** → **服务模板** → **fakechat**. Click **验证连接** (Verify), then **保存服务** (Save).
-4. Open an interactive agent. Click **Channel** beside its input box and select **fakechat**. Open `http://127.0.0.1:8787` on the **daemon host** and send “Please reply to this chat with pong.” The incoming text should appear in Paseo and the reply in Fakechat. Approve the reply tool if your provider asks.
+Telegram and Discord are available in the same list. Fakechat in the screenshots is a developer example. For continuous archiving or one agent per chat, run the WeCom service independently over HTTP. [WeCom setup and routing](docs/configuration.md#wecom-ai-bot)
 
 To use a hosted channel, choose **远程 MCP · HTTP**, enter the server URL and its optional bearer token, verify, save and bind it the same way.
 
@@ -58,5 +44,5 @@ To implement a server for another platform, see the [channel server contract and
 ### Development and distribution
 
 - From a developer checkout, run `npm run typecheck` and `npm test`. With Bun installed, also run `npm run test:wecom` for the service tests.
-- For Git installation and registry submission, see [Publishing](docs/publishing.md). The Git distribution uses the committed npm lockfile.
+- For Git installation and registry submission, see [Publishing](docs/publishing.md). To upgrade a channel, update its source and lockfile, then run `npm run build`. CI verifies the committed bundles.
 - The plugin and bundled channel servers use [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for the upstream revision, attribution and local changes.

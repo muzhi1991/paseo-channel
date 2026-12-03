@@ -243,7 +243,7 @@ test("an event cannot replace the trusted source or break out of the channel tag
 });
 
 test("open hooks reuse a binding, exclude unrelated agents and revoke endpoints on unbind", async (t) => {
-  const { default: contribute } = await import("../index.server.ts");
+  const { default: contribute } = await import("../server/contribute.ts");
   const dir = await mkdtemp(join(tmpdir(), "channel-hooks-"));
   const file = join(dir, ".mcp.json");
   await writeFile(file, JSON.stringify({ mcpServers: { test: fixture } }));

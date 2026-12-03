@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   access,
   cp,
@@ -24,7 +24,6 @@ import { Upstream, verifyChannel, type ChannelEvent } from "../server/upstream.t
 import { exposeTools } from "../server/tools.ts";
 import { seedServices } from "../scripts/seed-services.mjs";
 
-const hasBun = spawnSync("bun", ["--version"], { stdio: "ignore" }).status === 0;
 
 async function exists(filePath: string): Promise<boolean> {
   try {
@@ -35,45 +34,12 @@ async function exists(filePath: string): Promise<boolean> {
   }
 }
 
-/**
- * Seeds `wecom` from a source-only copy into `targetRoot` via the real seeder,
- * then installs locked dependencies with `bun install --frozen-lockfile --ignore-scripts`.
- * Never copies developer `services/wecom/node_modules`. Throws if install fails when Bun is present.
- */
 async function prepareSeededWecom(paseoHome: string): Promise<string> {
-  const fixtureRoot = await mkdtemp(join(tmpdir(), "pchannel-wecom-src-"));
-  try {
-    const srcWecom = join(fixtureRoot, "wecom");
-    await cp(resolve("services/wecom"), srcWecom, {
-      recursive: true,
-      filter: (src) => {
-        const name = src.split(/[\\/]/).pop();
-        return name !== "node_modules" && name !== "var" && name !== ".env" && name !== "config.json";
-      },
-    });
-    const servicesRoot = join(paseoHome, "plugin-data", "paseo-channel", "services");
-    await seedServices({ sourceDir: fixtureRoot, targetRoot: servicesRoot });
-    const serviceDir = join(servicesRoot, "wecom");
-
-    let install = spawnSync("bun", ["install", "--frozen-lockfile", "--ignore-scripts", "--offline"], {
-      cwd: serviceDir,
-      encoding: "utf8",
-    });
-    if (install.status !== 0) {
-      install = spawnSync("bun", ["install", "--frozen-lockfile", "--ignore-scripts"], {
-        cwd: serviceDir,
-        encoding: "utf8",
-      });
-    }
-    assert.equal(
-      install.status,
-      0,
-      `bun frozen install failed in seeded wecom directory: ${(install.stderr || install.stdout || "").trim()}`,
-    );
-    return serviceDir;
-  } finally {
-    await rm(fixtureRoot, { recursive: true, force: true });
-  }
+  const targetRoot = join(paseoHome, "plugin-data", "paseo-channel", "services");
+  await seedServices({ targetRoot });
+  const serviceDir = join(targetRoot, "wecom");
+  assert.equal(await exists(join(serviceDir, "node_modules")), false);
+  return serviceDir;
 }
 
 test("seedServices copies only explicit manifest files (blocking nested src/.env), bootstraps pre-hash installs, and upgrades unmodified files", async (t) => {
@@ -303,10 +269,6 @@ await server.connect(new StdioServerTransport());
 });
 
 test("wecom template seeded into custom PASEO_HOME resolves sibling .env, passes verifyChannel & tool exposure, and releases locks on close", async (t) => {
-  if (!hasBun) {
-    t.skip("bun is not installed; run WeCom integration tests with Bun installed");
-    return;
-  }
   const dir = await mkdtemp(join(tmpdir(), "pchannel-wecom-stdio-"));
   const prevHome = process.env.PASEO_HOME;
   process.env.PASEO_HOME = dir;
@@ -425,10 +387,6 @@ test("wecom template seeded into custom PASEO_HOME resolves sibling .env, passes
 });
 
 test("wecom HTTP daemon passes Paseo Channel verifyChannel with Bearer auth, GET SSE, and minimal unauthenticated /healthz", async (t) => {
-  if (!hasBun) {
-    t.skip("bun is not installed; run WeCom integration tests with Bun installed");
-    return;
-  }
   const dir = await mkdtemp(join(tmpdir(), "pchannel-wecom-http-"));
   const stateDir = join(dir, "state");
   const lockDir = join(dir, "locks");
@@ -442,7 +400,7 @@ test("wecom HTTP daemon passes Paseo Channel verifyChannel with Bearer auth, GET
 
   const serviceDir = await prepareSeededWecom(dir);
 
-  const child = spawn("bun", ["--no-install", "server.ts", "--http", "--port", "0"], {
+  const child = spawn(process.execPath, ["dist/server.mjs", "--http", "--port", "0"], {
     cwd: serviceDir,
     env: {
       ...process.env,

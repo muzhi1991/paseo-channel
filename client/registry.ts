@@ -47,7 +47,7 @@ export async function setOwner(
   const { settings, change } = registry;
   if (settings.status !== "ready") throw Error("正在读取服务设置");
   const current = settings.values.servers.find((s) => s.id === service.id);
-  if (!current || current.agentId !== service.agentId)
+  if (!current || current.agentId !== service.agentId || current.boundAt !== service.boundAt)
     throw Error("服务绑定已更新，请重试");
   if (current.agentId && agentId && current.agentId !== agentId)
     throw Error("请先解除原绑定");
@@ -58,13 +58,17 @@ export async function setOwner(
     )
   )
     throw Error("请先解除该 Agent 当前的 Channel 绑定");
+  let boundAt: string | undefined;
   if (agentId) {
-    const { error } = await registry.check({ id: service.id });
+    const { error, boundAt: timestamp } = await registry.check({ id: service.id, agentId });
+    boundAt = timestamp;
     if (error) throw Error(error);
   }
-  const servers = settings.values.servers.map((s) =>
-    s.id === service.id ? { ...s, agentId } : s,
-  );
+  const servers = settings.values.servers.map((s) => {
+    if (s.id !== service.id) return s;
+    const { boundAt: previous, ...config } = s;
+    return { ...config, agentId, ...(boundAt && { boundAt }) };
+  });
   return change.mutateAsync({
     servers,
     revision: settings.revision,

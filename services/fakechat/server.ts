@@ -15,7 +15,9 @@ import {
 import { readFileSync, writeFileSync, mkdirSync, statSync, copyFileSync } from 'fs'
 import { homedir } from 'os'
 import { join, extname, basename } from 'path'
-import type { ServerWebSocket } from 'bun'
+import { createServer } from 'node:http'
+import { Readable } from 'node:stream'
+import { WebSocketServer } from 'ws'
 
 const PORT = Number(process.env.FAKECHAT_PORT ?? 8787)
 const STATE_DIR = join(homedir(), '.claude', 'channels', 'fakechat')
@@ -35,7 +37,7 @@ type Wire =
   | ({ type: 'msg' } & Msg)
   | { type: 'edit'; id: string; text: string }
 
-const clients = new Set<ServerWebSocket<unknown>>()
+const sockets = new WebSocketServer({ noServer: true })
 let seq = 0
 
 function nextId() {
@@ -44,7 +46,7 @@ function nextId() {
 
 function broadcast(m: Wire) {
   const data = JSON.stringify(m)
-  for (const ws of clients) if (ws.readyState === 1) ws.send(data)
+  for (const ws of sockets.clients) if (ws.readyState === 1) ws.send(data)
 }
 
 function mime(ext: string) {
@@ -147,67 +149,85 @@ function deliver(id: string, text: string, file?: { path: string; name: string }
   })
 }
 
-Bun.serve({
-  port: PORT,
-  hostname: '127.0.0.1',
-  fetch(req, server) {
-    const url = new URL(req.url)
-
-    if (url.pathname === '/ws') {
-      if (server.upgrade(req)) return
-      return new Response('upgrade failed', { status: 400 })
+async function handle(req: Request) {
+  const url = new URL(req.url)
+  if (url.pathname.startsWith('/files/')) {
+    const f = url.pathname.slice(7)
+    if (f.includes('..') || f.includes('/')) return new Response('bad', { status: 400 })
+    try {
+      return new Response(readFileSync(join(OUTBOX_DIR, f)), {
+        headers: { 'content-type': mime(extname(f).toLowerCase()) },
+      })
+    } catch {
+      return new Response('404', { status: 404 })
     }
+  }
 
-    if (url.pathname.startsWith('/files/')) {
-      const f = url.pathname.slice(7)
-      if (f.includes('..') || f.includes('/')) return new Response('bad', { status: 400 })
-      try {
-        return new Response(readFileSync(join(OUTBOX_DIR, f)), {
-          headers: { 'content-type': mime(extname(f).toLowerCase()) },
-        })
-      } catch {
-        return new Response('404', { status: 404 })
+  if (url.pathname === '/upload' && req.method === 'POST') {
+    return (async () => {
+      const form = await req.formData()
+      const id = String(form.get('id') ?? '')
+      const text = String(form.get('text') ?? '')
+      const f = form.get('file')
+      if (!id) return new Response('missing id', { status: 400 })
+      let file: { path: string; name: string } | undefined
+      if (f instanceof File && f.size > 0) {
+        mkdirSync(INBOX_DIR, { recursive: true })
+        const ext = extname(f.name).toLowerCase() || '.bin'
+        const path = join(INBOX_DIR, `${Date.now()}${ext}`)
+        writeFileSync(path, Buffer.from(await f.arrayBuffer()))
+        file = { path, name: f.name }
       }
-    }
+      deliver(id, text, file)
+      return new Response(null, { status: 204 })
+    })()
+  }
 
-    if (url.pathname === '/upload' && req.method === 'POST') {
-      return (async () => {
-        const form = await req.formData()
-        const id = String(form.get('id') ?? '')
-        const text = String(form.get('text') ?? '')
-        const f = form.get('file')
-        if (!id) return new Response('missing id', { status: 400 })
-        let file: { path: string; name: string } | undefined
-        if (f instanceof File && f.size > 0) {
-          mkdirSync(INBOX_DIR, { recursive: true })
-          const ext = extname(f.name).toLowerCase() || '.bin'
-          const path = join(INBOX_DIR, `${Date.now()}${ext}`)
-          writeFileSync(path, Buffer.from(await f.arrayBuffer()))
-          file = { path, name: f.name }
-        }
-        deliver(id, text, file)
-        return new Response(null, { status: 204 })
-      })()
-    }
+  if (url.pathname === '/') {
+    return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+  }
+  return new Response('404', { status: 404 })
+}
 
-    if (url.pathname === '/') {
-      return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } })
-    }
-    return new Response('404', { status: 404 })
-  },
-  websocket: {
-    open: ws => { clients.add(ws) },
-    close: ws => { clients.delete(ws) },
-    message: (_, raw) => {
-      try {
-        const { id, text } = JSON.parse(String(raw)) as { id: string; text: string }
-        if (id && text?.trim()) deliver(id, text.trim())
-      } catch {}
-    },
-  },
+const web = createServer(async (incoming, outgoing) => {
+  try {
+    const method = incoming.method || 'GET'
+    const body = method === 'GET' || method === 'HEAD' ? {} :
+      { body: Readable.toWeb(incoming) as ReadableStream<Uint8Array>, duplex: 'half' }
+    const req = new Request(new URL(incoming.url || '/', 'http://localhost'), {
+      method, headers: incoming.headers as Record<string, string>, ...body,
+    })
+    const res = await handle(req)
+    outgoing.writeHead(res.status, Object.fromEntries(res.headers))
+    outgoing.end(Buffer.from(await res.arrayBuffer()))
+  } catch {
+    outgoing.writeHead(400).end()
+  }
 })
-
-process.stderr.write(`fakechat: http://localhost:${PORT}\n`)
+web.on('upgrade', (req, socket, head) => {
+  if (req.url !== '/ws') { socket.destroy(); return }
+  sockets.handleUpgrade(req, socket, head, client => {
+    client.on('error', () => client.terminate())
+    client.on('message', raw => {
+      try {
+        const { id, text } = JSON.parse(String(raw))
+        if (id && typeof text === 'string' && text.trim()) deliver(id, text.trim())
+      } catch {}
+    })
+  })
+})
+web.listen(PORT, '127.0.0.1', () => {
+  const address = web.address()
+  if (address && typeof address !== 'string') process.stderr.write(`fakechat: http://localhost:${address.port}\n`)
+})
+function stop() {
+  for (const client of sockets.clients) client.terminate()
+  sockets.close()
+  web.close()
+  web.closeAllConnections()
+}
+process.stdin.once('end', stop)
+if (process.stdin.readableEnded) stop()
 
 const HTML = `<!doctype html>
 <meta charset="utf-8">

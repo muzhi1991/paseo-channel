@@ -18,32 +18,18 @@
 
 ![Release desk 的时间线收到来自 fakechat 的消息，正文要求在 v1.4 验收通过后准备发布清单](assets/agent-injection.png)
 
-## 接入企业微信智能机器人
+## 安装并接入企业微信
 
-一个机器人对接一个 Agent 时，用内置 **wecom** 模板即可。在 Paseo 宿主安装模板的 Bun 依赖，填写机器人的 **Bot ID** 和 **Secret**，验证并保存，再从目标 Agent 的 **Channel** 菜单绑定。私聊机器人「请在这里回复 pong」，在 Paseo 时间线看到原文、在同一企微聊天看到回复，就验证了双向收发。
-
-需要在 Agent 离线期间继续归档，或把不同群交给不同 Agent 时，只启动一个常驻 HTTP 服务，再给各 Agent 绑定按会话 ID 过滤的地址。[企业微信配置与分流指南](docs/configuration.zh-CN.md#企业微信智能机器人)
-
-## 用 Fakechat 验证收发
-
-Fakechat 在 daemon 所在机器上提供一个浏览器聊天窗口，可直接验证收发，无需机器人账号。
-
-1. 在 **Paseo 0.18.0 或以上**的 daemon 主机准备好 Node.js 22 或以上及 npm。本地随附模板还需要 Bun。从 GitHub 直接安装：
+1. 在运行 Agent 的 Paseo 宿主安装插件。使用桌面版时，内置渠道直接使用 Paseo 自带的 Node 运行时。也可以在宿主用 CLI 安装：
 
    ```sh
    paseo plugin install git:muzhi1991/paseo-channel
-   paseo plugin ls paseo-channel
    ```
 
-2. 在 daemon 主机为 Fakechat 准备依赖：
+2. 打开 **设置 → 宿主 → 插件 → Paseo Channel → 添加服务 → 本地 · stdio**，选择 **wecom**。填写企微机器人的 **Bot ID** 和 **Secret**，点 **验证连接**，然后保存服务。
+3. 打开目标 Agent，点输入框旁的 **Channel** 并选择刚保存的服务。在企微私聊机器人「请在这里回复 pong」，在 Paseo 时间线和企微聊天核对双向收发。
 
-   ```sh
-   cd "${PASEO_HOME:-$HOME/.paseo}/plugin-data/paseo-channel/services/fakechat"
-   bun install --frozen-lockfile --ignore-scripts
-   ```
-
-3. 打开 **设置 → 宿主 → 插件 → Paseo Channel**，点 **添加服务 → 本地 · stdio**，在 **服务模板** 中选择 **fakechat**。先点 **验证连接**，再点 **保存服务**。
-4. 打开一个交互 Agent，点输入框旁的 **Channel**，选择 **fakechat**。在 **daemon 主机**浏览器打开 `http://127.0.0.1:8787`，发一句「请回复这个聊天 pong」。Paseo 时间线应出现这句话，Fakechat 中应收到回复。若 provider 要求批准回复工具，在 Paseo 中确认。
+Telegram 和 Discord 也可从同一模板列表选择。Fakechat 是截图所用的开发示例。需要在 Agent 离线时持续归档或按群分流，可以单独运行企微 HTTP 服务。[企微配置指南](docs/configuration.zh-CN.md#企业微信智能机器人)
 
 已有 HTTP 服务时，直接选 **远程 MCP · HTTP**，填服务地址和可选的 Bearer Token，验证并保存后绑定即可。
 
@@ -60,3 +46,5 @@ Fakechat 在 daemon 所在机器上提供一个浏览器聊天窗口，可直接
 - 在开发目录运行 `npm run typecheck` 和 `npm test`。安装 Bun 后，再运行 `npm run test:wecom` 验证企业微信服务。
 - [发布指南](docs/publishing.md)包含 Git 安装方法和 Paseo 插件市场申请入口。
 - 本插件和四个随附服务使用 [Apache-2.0](LICENSE)。上游版本、署名及本地修改见 [NOTICE](NOTICE)。
+
+[维护者指南：升级和重新打包 Channel](docs/publishing.zh-CN.md)

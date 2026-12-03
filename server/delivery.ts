@@ -79,8 +79,11 @@ export class Delivery {
         this.onInactive?.();
         return;
       }
+      // A normal send resumes a closed agent and runs its interactive open hook.
       if (
-        (snapshot.status !== "idle" && snapshot.status !== "error") ||
+        (snapshot.status !== "idle" &&
+          snapshot.status !== "error" &&
+          snapshot.status !== "closed") ||
         snapshot.activeTurn ||
         snapshot.pendingPermissions.length
       )

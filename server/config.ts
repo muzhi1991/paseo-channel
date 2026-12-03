@@ -10,7 +10,7 @@ import {
   type prepare,
   type Launcher,
 } from "../shared/channel.ts";
-import { importEntry } from "./catalog.ts";
+import { importEntry, runtimeLaunch } from "./catalog.ts";
 
 export async function readLaunch(s: Service): Promise<Launcher> {
   if (s.target.type !== "stdio") throw Error("请选择 stdio 服务");
@@ -89,7 +89,7 @@ export async function prepareService(
       .replace(/^_+|_+$/g, "")
       .slice(0, 64) ||
       "channel_" + id.slice(0, 8));
-  return { id, name, label, target, agentId: current?.agentId ?? null };
+  return { id, name, label, target, agentId: current?.agentId ?? null, ...(current?.boundAt && { boundAt: current.boundAt }) };
 }
 
 function parseUrl(value: string) {
@@ -139,7 +139,7 @@ export async function transportFor(
     );
   }
   if (target.type === "unavailable") throw Error(target.reason);
-  const launch = await readLaunch(binding);
+  const launch = await runtimeLaunch(await readLaunch(binding));
   return {
     transport: new ChannelStdio({
       command: expand(launch.command),

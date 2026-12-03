@@ -2,7 +2,8 @@ import type {
   PluginButtonRegistration,
   PluginClientContext,
 } from "@getpaseo/plugin/client";
-import { availability } from "../shared/channel";
+import { settingsRpc } from "@getpaseo/plugin";
+import { availability, channels } from "../shared/channel";
 import { ChannelPopover } from "./picker";
 
 // A composer pill is scoped to a concrete (workspace, agent) pair on this host.
@@ -61,12 +62,21 @@ export function registerPills(client: PluginClientContext) {
     pills.set(agent.id, { workspace: agent.workspaceId, button });
   }
   let retryAvailability: ReturnType<typeof setTimeout> | undefined;
+  const channelSettings = settingsRpc(channels.id);
+  async function saveRelease(revision: string) {
+    const latest = await client.rpc(channelSettings.read, {});
+    if (lifetime.signal.aborted || latest.status !== "ready" || latest.revision !== revision) return;
+    // The host removed the archived owner on read. CAS preserves concurrent edits.
+    const values = channels.schema.parse(latest.values);
+    await client.rpc(channelSettings.write, { revision, values });
+  }
   function watchAvailability() {
     if (lifetime.signal.aborted) return;
     const sub = client.subscribe(
       availability,
       {},
       (e) => {
+        if (e.releaseRevision) void saveRelease(e.releaseRevision).catch(() => {});
         free = e.free;
         owners = new Set(e.owners);
         for (const agent of known.values()) show(agent);

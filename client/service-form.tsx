@@ -182,7 +182,7 @@ function Editor({
             label="启动程序"
             value={cmd}
             onChangeText={setCmd}
-            placeholder="bun 或可执行脚本的绝对路径"
+            placeholder="启动命令或可执行文件的绝对路径"
           />
           <View style={{ gap: 6 }}>
             {args.map((arg, i) => (

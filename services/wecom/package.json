@@ -5,12 +5,12 @@
   "private": true,
   "type": "module",
   "description": "WeCom AI Bot Claude Channel MCP server (stdio & Streamable HTTP daemon) — downloads, decrypts, and archives media with local SQLite message history",
-  "bin": "./server.ts",
+  "bin": "./dist/server.mjs",
   "scripts": {
-    "start": "bun --no-install server.ts",
-    "listen": "bun --no-install server.ts --http",
-    "daemon": "bun --no-install server.ts --http",
-    "history": "bun --no-install src/cli.ts",
+    "start": "node dist/server.mjs",
+    "listen": "node dist/server.mjs --http",
+    "daemon": "node dist/server.mjs --http",
+    "history": "node dist/history.mjs",
     "test": "bun test"
   },
   "dependencies": {

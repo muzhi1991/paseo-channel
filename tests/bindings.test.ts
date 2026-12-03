@@ -9,7 +9,7 @@ import test, { before, after, type TestContext } from "node:test";
 import type { AddressInfo } from "node:net";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import contribute from "../index.server.ts";
+import contribute from "../server/contribute.ts";
 import { prepareService, readLaunch } from "../server/config.ts";
 import type { Service } from "../shared/channel.ts";
 
@@ -38,26 +38,30 @@ const draft = {
 };
 async function fixture(t: TestContext, initial: Service[]) {
   let rows = initial;
-  const state = () => ({ status: "ready", values: { servers: rows } });
+  let parse = (values: { servers: Service[] }) => values;
+  const state = () => ({ status: "ready", revision: "test", values: parse({ servers: rows }) });
   const hooks = new Map<string, Function>();
   const inbox: Record<string, string[]> = {};
   const user = { status: "running", pendingPermissions: [] };
   const controls = {
     read: async () => state(),
-    refresh: async () => ({ agent: { ...user } }),
+    refresh: async (_id: string) => ({ agent: { ...user } }),
     reload: async () => {
       throw Error("unexpected provider reload");
     },
   };
-  let changed!: Function;
+  const listeners = new Set<Function>();
   const host = {
-    registerSettings: () => ({
-      read: () => controls.read(),
-      subscribe: (fn: Function) => {
-        changed = fn;
-        return () => {};
-      },
-    }),
+    registerSettings: ({ schema }: { schema: { parse: typeof parse } }) => {
+      parse = (values) => schema.parse(values);
+      return {
+        read: () => controls.read(),
+        subscribe: (fn: Function) => {
+          listeners.add(fn);
+          return () => { listeners.delete(fn); };
+        },
+      };
+    },
     handle: (rpc: { name: string }, fn: Function) => hooks.set(rpc.name, fn),
     addHook: (name: string, fn: Function) => hooks.set(name, fn),
   };
@@ -65,7 +69,7 @@ async function fixture(t: TestContext, initial: Service[]) {
     paseo: {
       agents: {
         ref: (id: string) => ({
-          refresh: () => controls.refresh(),
+          refresh: () => controls.refresh(id),
           reload: () => controls.reload(),
           send: async (text: string) => {
             (inbox[id] ??= []).push(text);
@@ -82,6 +86,8 @@ async function fixture(t: TestContext, initial: Service[]) {
     controls,
     user,
     inbox,
+    watch: (signal: AbortSignal) =>
+      hooks.get("channel.availability")!({}, { ...context, signal, push: async () => {} }),
     call,
     open: (agentId: string, mcpServers = {}) =>
       call("agent.open.before", {
@@ -89,7 +95,7 @@ async function fixture(t: TestContext, initial: Service[]) {
       }),
     change: (next: Service[]) => {
       rows = next;
-      return changed(state());
+      return Promise.all([...listeners].map(listener => listener(state())));
     },
   };
 }
@@ -398,4 +404,90 @@ test("a provider never reloads automatically after an edit or busy turn; an offl
   f.user.status = "idle";
   await f.open("A");
   assert.doesNotMatch((await f.call("channel.status"))[0].notice, /加载工具/);
+});
+
+test("app startup restores saved listeners once and the first notification reaches a closed agent", async (t) => {
+  const bound = { ...(await prepareService(draft)), agentId: "A" };
+  const unbound = await prepareService({ ...draft, label: "unused" });
+  const f = await fixture(t, [bound, unbound]);
+  const signal = new AbortController();
+  const watch = () => f.watch(signal.signal);
+  f.user.status = "closed";
+  watch();
+  watch();
+  await until(() => f.inbox.A?.length === 1);
+  const before = await f.call("channel.status");
+  assert.deepEqual(before.map((row: { agentId: string }) => row.agentId), ["A"]);
+  assert.ok((await f.open("A")).mcpServers.team);
+  assert.equal(f.inbox.A.length, 1);
+  await f.call("agent.close.after", { agent: { id: "A" } });
+  watch();
+  await sleep(60);
+  assert.deepEqual(await f.call("channel.status"), []);
+  signal.abort();
+});
+
+test("unbinding during startup prevents a late agent lookup from restoring the old listener", async (t) => {
+  const bound = { ...(await prepareService(draft)), agentId: "A" };
+  const f = await fixture(t, [bound]);
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  f.controls.refresh = async () => {
+    entered.resolve();
+    await gate.promise;
+    return { agent: { status: "closed", pendingPermissions: [] } };
+  };
+  const controller = new AbortController();
+  f.watch(controller.signal);
+  await entered.promise;
+  await f.change([{ ...bound, agentId: null }]);
+  gate.resolve();
+  await sleep(50);
+  assert.deepEqual(await f.call("channel.status"), []);
+  assert.deepEqual(f.inbox, {});
+  controller.abort();
+});
+
+test("startup listens while an agent is busy and skips archived agents", async (t) => {
+  const active = { ...(await prepareService(draft)), agentId: "A" };
+  const retired = { ...(await prepareService({ ...draft, label: "archived" })), agentId: "B" };
+  const f = await fixture(t, [active, retired]);
+  const controller = new AbortController();
+  f.controls.refresh = async (id?: string) => ({
+    agent: { ...f.user, archivedAt: id === "B" ? "2026-01-01" : null },
+  });
+  f.watch(controller.signal);
+  await until(async () => (await f.call("channel.status")).some((s: any) => s.pending === 1));
+  assert.deepEqual((await f.call("channel.status")).map((s: any) => s.agentId), ["A"]);
+  assert.deepEqual(f.inbox, {});
+  f.user.status = "idle";
+  await until(() => f.inbox.A?.length === 1);
+  controller.abort();
+});
+
+test("archiving releases the owner and queue across restart until explicitly rebound", async (t) => {
+  const agentId = "archive-test";
+  const bound = { ...(await prepareService(draft)), agentId };
+  const other = { ...(await prepareService({ ...draft, label: "other", type: "http", address: "https://example.org/mcp" })), agentId: "other-owner" };
+  const f = await fixture(t, [bound, other]);
+  await f.open(agentId);
+  await until(async () => (await f.call("channel.status"))[0]?.pending === 1);
+  const event = { agent: { id: agentId }, archivedAt: new Date(Date.now() - 1000).toISOString() };
+  await f.call("agent.archive.after", event);
+  assert.deepEqual(await f.call("channel.status"), []);
+  const expected = [{ ...bound, agentId: null }, other];
+  assert.deepEqual((await f.controls.read()).values.servers, expected);
+  assert.equal(await f.open(agentId), undefined);
+  assert.deepEqual(f.inbox, {});
+
+  // Restart from the old settings, as when the app was offline during archive.
+  const restarted = await fixture(t, [bound, other]);
+  assert.deepEqual((await restarted.controls.read()).values.servers, expected);
+  assert.equal(await restarted.open(agentId), undefined);
+  const { boundAt, error } = await restarted.call("channel.check-owner", { id: bound.id, agentId });
+  assert.equal(error, undefined);
+  assert.ok(boundAt > event.archivedAt);
+  await restarted.change([{ ...bound, boundAt }, other]);
+  await restarted.call("agent.archive.after", event);
+  assert.ok((await restarted.open(agentId)).mcpServers.team);
 });

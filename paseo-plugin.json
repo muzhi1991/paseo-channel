@@ -6,18 +6,6 @@
   "requirements": {
     "paseo": ">=0.18.0"
   },
-  "build": [
-    [
-      "npm",
-      "ci",
-      "--omit=dev",
-      "--ignore-scripts"
-    ],
-    [
-      "node",
-      "scripts/seed-services.mjs"
-    ]
-  ],
   "media": [
     "assets/agent-injection.png",
     "assets/agent-binding.png",
