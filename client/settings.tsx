@@ -8,12 +8,13 @@ import { Button } from "./controls";
 import { AgentName, AgentPicker } from "./picker";
 import { useRegistry } from "./registry";
 import { ServiceForm } from "./service-form";
+import { openAgentLink } from "./web";
 
 type Dialog =
   | { kind: "edit"; service?: Service; revision: string }
   | { kind: "bind"; id: string };
 
-export function ChannelSettings({ host, theme, layout }: PluginSurfaceProps) {
+export function ChannelSettings({ host, theme, layout, navigation }: PluginSurfaceProps) {
   const c = theme.colors,
     registry = useRegistry(),
     { settings } = registry;
@@ -48,6 +49,17 @@ export function ChannelSettings({ host, theme, layout }: PluginSurfaceProps) {
     setDialog(null);
     void states.refetch();
     if (notice) toast.show(notice);
+  };
+  const openAgent = async (agentId: string) => {
+    try {
+      if (navigation) {
+        navigation.openAgent({ agentId, serverId: host.id });
+      } else {
+        await openAgentLink(host.id, agentId);
+      }
+    } catch {
+      toast.show("无法打开 Agent 会话");
+    }
   };
   return (
     <>
@@ -91,8 +103,9 @@ export function ChannelSettings({ host, theme, layout }: PluginSurfaceProps) {
           </Text>
         )}
         {services.map((s) => {
-          const live = s.agentId
-            ? states.data?.find((v) => v.agentId === s.agentId)
+          const { agentId } = s;
+          const live = agentId
+            ? states.data?.find((v) => v.agentId === agentId)
             : undefined;
           const online = live?.state === "已连接";
           return (
@@ -192,6 +205,14 @@ export function ChannelSettings({ host, theme, layout }: PluginSurfaceProps) {
                 <Text style={{ color: c.foregroundMuted }}>{live.notice}</Text>
               )}
               <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                {agentId && (
+                  <Button
+                    c={c}
+                    title="打开 Agent"
+                    icon="ArrowUpRight"
+                    onPress={() => void openAgent(agentId)}
+                  />
+                )}
                 <Button
                   c={c}
                   disabled={!s.agentId && s.target.type === "unavailable"}
@@ -199,12 +220,12 @@ export function ChannelSettings({ host, theme, layout }: PluginSurfaceProps) {
                   icon="Link2"
                   onPress={() => setDialog({ kind: "bind", id: s.id })}
                 />
-                {!!s.agentId && (
+                {agentId && (
                   <Button
                     c={c}
                     title="重新连接"
                     disabled={retry.isPending}
-                    onPress={() => retry.mutate(s.agentId!)}
+                    onPress={() => retry.mutate(agentId)}
                   />
                 )}
               </View>
